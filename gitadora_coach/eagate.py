@@ -25,6 +25,9 @@ REQUEST_GAP_SECONDS = 2.0
 MAX_HISTORY_PAGES = 8  # 网站目前只保留最近 20 次（4 页），留点余量
 CATEGORY_COUNT = 37  # 曲別成績按曲名分的类别数：数字・記号、A~Z、あ行~わ行
 FULL_SYNC_GAP_SECONDS = 6.0  # 全量同步时每个详情页之间的间隔
+# 实测连续访问 16~17 分钟后网站就不再返回成绩内容（2026-12-01 三次都是）。
+# 所以一次运行最多抓这么多首（约 11 分钟），剩下的留给下一次，不去硬闯这个限制。
+FULL_SYNC_MAX_SONGS = 100
 FULL_SYNC_REST_EVERY = 50  # 每抓这么多个详情页，额外歇一会儿
 FULL_SYNC_REST_SECONDS = 30.0
 FULL_SYNC_RETRY_WAIT_SECONDS = 60.0  # 详情页异常时等这么久再试一次，只试一次
@@ -315,30 +318,20 @@ def parse_music_detail(soup: BeautifulSoup, default_part: str) -> list[dict]:
     return charts
 
 
-def fetch_full_scores(
-    cookie_header: str,
-    version: str,
-    gtype: str,
-    on_song,
-    skip_names: frozenset[str] = frozenset(),
-    limit: int | None = None,
-    log=print,
-) -> dict:
-    """全量同步：先扫 37 个类别页，再逐个打开「有评级图标」的歌的详情页。
-
-    每抓完一首就调用 on_song(歌名, 谱面列表)，由调用方落盘，所以中途出错也不会白抓。
-    遇到任何异常（HTTP 错误、页面不对）立刻停下并抛出，不重试。
-    """
+def open_session(cookie_header: str, version: str) -> tuple[requests.Session, str]:
+    """建立会话并确认登录有效，返回 (session, playdata 的基础网址)。"""
     if not cookie_header.strip():
         raise SessionExpired("没有配置 EAGATE_COOKIE")
     session = make_session(cookie_header)
     base = BASE.format(version=version)
-    default_part = {"dm": "D", "gf": "G"}[gtype]
-
     _, soup = _get(session, base + "profile.html", None, "")
     if not parse_profile(soup)["player_name"]:
         raise SessionExpired("资料页里读不到玩家名：登录已失效，或页面改版了")
+    return session, base
 
+
+def fetch_music_index(session: requests.Session, base: str, gtype: str) -> list[dict]:
+    """扫一遍曲別成績的 37 个类别页（约 75 秒），得到全部曲目和各难度的评级图标。"""
     songs = []
     for cat in range(CATEGORY_COUNT):
         time.sleep(REQUEST_GAP_SECONDS)
@@ -347,27 +340,27 @@ def fetch_full_scores(
         if page is None:
             raise PageStructureError(f"曲別成績页里找不到曲目表（{url}）")
         songs.extend(page)
-    played = [s for s in songs if any(s["ranks"])]
-    todo = [s for s in played if s["name"] not in skip_names]
-    if limit is not None:
-        todo = todo[:limit]
-    log(f"[full] 共 {len(songs)} 首，有成绩的 {len(played)} 首，本次要抓 {len(todo)} 首")
+    return songs
 
-    for i, song in enumerate(todo):
+
+def fetch_music_details(session: requests.Session, base: str, gtype: str, songs: list[dict], on_song, log=print) -> None:
+    """逐个打开给定曲目的详情页，每抓完一首调用 on_song(曲目, 谱面列表)，由调用方落盘。
+
+    详情页拿不到成绩表时等一分钟再试一次，还不行（或出现 HTTP / 连接错误）就抛出并停下，不反复重试。
+    """
+    default_part = {"dm": "D", "gf": "G"}[gtype]
+    for i, song in enumerate(songs):
         time.sleep(FULL_SYNC_GAP_SECONDS)
         if i and i % FULL_SYNC_REST_EVERY == 0:
-            log(f"[full] 已抓 {i}/{len(todo)}，歇 {FULL_SYNC_REST_SECONDS:.0f} 秒")
+            log(f"[full] 已抓 {i}/{len(songs)}，歇 {FULL_SYNC_REST_SECONDS:.0f} 秒")
             time.sleep(FULL_SYNC_REST_SECONDS)
         url, soup = _get(session, urljoin(base, song["href"]), None, "")
         charts = parse_music_detail(soup, default_part)
         if not charts:
-            # 实测偶尔会有一页临时拿不到内容，过一会儿就好。等一分钟再试一次，还不行就停，不反复重试。
-            said = " ".join(soup.get_text(" ", strip=True).split())[:120]
-            log(f"[full] 「{song['name']}」的详情页没有成绩表（页面内容：{said}）。{FULL_SYNC_RETRY_WAIT_SECONDS:.0f} 秒后再试一次")
+            log(f"[full] 「{song['name']}」的详情页没有成绩表，{FULL_SYNC_RETRY_WAIT_SECONDS:.0f} 秒后再试一次")
             time.sleep(FULL_SYNC_RETRY_WAIT_SECONDS)
             url, soup = _get(session, urljoin(base, song["href"]), None, "")
             charts = parse_music_detail(soup, default_part)
         if not charts:
             raise PageStructureError(f"详情页里找不到成绩表：登录中途失效，或被网站限制访问了（{song['name']}）")
-        on_song(song["name"], charts)
-    return {"listed": len(songs), "played": len(played), "fetched": len(todo), "complete": limit is None}
+        on_song(song, charts)

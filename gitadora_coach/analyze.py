@@ -501,7 +501,8 @@ def analyze_game(
         "below_avg": below[:12],
         "not_in_list": missing[:20],
         "near_entry": near[:15],
-        "scores": score_info or {"full_synced_at": None, "charts": 0, "songs": 0, "listed": 0},
+        "scores": score_info
+        or {"full_synced_at": None, "charts": 0, "songs": 0, "listed": 0, "synced_songs": 0, "pending": None},
         "polish": polish[:8],
         "plays": play_info,
         "hot": hot,

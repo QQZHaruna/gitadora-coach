@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "quick = 平时的抓分；full = 全量同步所有打过的曲子（约 50 分钟）"
+        description: "quick = 平时的抓分；full = 先同步全量分表（只抓有变化的曲子，最多约 12 分钟）再抓分"
         type: choice
         options: [quick, full]
         default: quick
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

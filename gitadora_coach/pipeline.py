@@ -182,42 +182,46 @@ def run(cfg: Config, push: bool = True, use_llm: bool = True, save_raw: bool = F
 
 
 def full_sync(cfg: Config, limit: int | None = None, force: bool = False) -> int:
-    """全量同步：把每首打过的歌的详情页抓一遍，写进 data/scores.json。
+    """全量同步：扫一遍曲目列表，只重抓「没同步过」或「评级图标变了」的曲子的详情页。
 
-    每 20 首落盘一次；中途出错就保存进度并停下。3 天内同步过的歌会跳过，所以中断后重跑能接着抓。
+    第一次要抓所有打过的曲子；之后每次通常只有几首。一次运行最多抓 FULL_SYNC_MAX_SONGS 首，
+    没抓完的下次接着抓。每 20 首落盘一次，中途出错就保存进度并停下。
     """
     today = cfg.now().strftime("%Y-%m-%d")
+    cap = limit if limit is not None else eagate.FULL_SYNC_MAX_SONGS
     all_scores = scores.load(cfg.data_dir)
     for gtype in cfg.game_types:
         game_scores = scores.game(all_scores, gtype)
-        fresh = set()
-        if not force:
-            fresh = {
-                name for name, synced in game_scores["songs"].items()
-                if (date.fromisoformat(today) - date.fromisoformat(synced)).days <= 3
-            }
+        synced = game_scores["songs"]
         done = 0
 
-        def on_song(name: str, charts: list[dict]) -> None:
+        def on_song(song: dict, charts: list[dict]) -> None:
             nonlocal done
-            scores.apply_detail(game_scores, name, charts, cfg.now().strftime("%Y-%m-%d %H:%M"))
+            scores.apply_detail(game_scores, song["name"], charts, cfg.now().strftime("%Y-%m-%d %H:%M"))
+            synced[song["name"]] = {"date": today, "ranks": song["ranks"]}
             done += 1
             if done % 20 == 0:
                 scores.save(cfg.data_dir, all_scores)
 
         try:
-            info = eagate.fetch_full_scores(
-                os.environ.get("EAGATE_COOKIE", ""), cfg.version, gtype, on_song, frozenset(fresh), limit
-            )
+            session, base = eagate.open_session(os.environ.get("EAGATE_COOKIE", ""), cfg.version)
+            index = eagate.fetch_music_index(session, base, gtype)
+            played = [s for s in index if any(s["ranks"])]
+            todo = scores.select_songs_to_sync(played, synced, today, force)
+            pending = max(0, len(todo) - cap)
+            print(f"[full] {gtype}: 共 {len(index)} 首，有成绩的 {len(played)} 首，需要抓 {len(todo)} 首，本次抓 {min(len(todo), cap)} 首")
+            eagate.fetch_music_details(session, base, gtype, todo[:cap], on_song)
         except (eagate.SessionExpired, eagate.PageStructureError, requests.RequestException) as exc:
             scores.save(cfg.data_dir, all_scores)
-            print(f"[full] {gtype} 中断：{exc}")
-            print(f"[full] 已保存这次抓到的 {done} 首。3 天内重新运行会从没抓的地方继续。")
+            print(f"[full] {gtype} 中断：{type(exc).__name__}: {str(exc)[:120]}")
+            print(f"[full] 已保存这次抓到的 {done} 首，下次同步会接着抓剩下的。")
             return 2
-        game_scores["listed"] = info["listed"]
-        if info["complete"]:
+        game_scores["listed"] = len(index)
+        game_scores["pending"] = pending
+        if pending == 0:
             game_scores["full_synced_at"] = cfg.now().strftime("%Y-%m-%d %H:%M")
         scores.save(cfg.data_dir, all_scores)
         summary = scores.summary(game_scores)
-        print(f"[full] {gtype} 完成：这次抓了 {done} 首，分表里共 {summary['songs']} 首 {summary['charts']} 张谱面有成绩")
+        left = f"，还有 {pending} 首留到下次" if pending else ""
+        print(f"[full] {gtype} 完成：这次抓了 {done} 首{left}；分表里共 {summary['songs']} 首 {summary['charts']} 张谱面有成绩")
     return 0

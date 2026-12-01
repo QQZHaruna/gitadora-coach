@@ -278,13 +278,13 @@ function renderSettings() {
       <div><label for="r_token">访问令牌（该仓库的 Actions 读写权限）</label><input id="r_token" type="password" autocomplete="off" value="${esc(store.get('token'))}"></div>
     </div>
     <div style="margin-top:10px"><button class="ghost" id="r_save">保存</button> <span class="sub" id="r_saved"></span></div></div>
-    <h2>全量同步<small>大约每月一次</small></h2><div class="card">
+    <h2>同步全量分表<small>大约每月一次</small></h2><div class="card">
     <div class="sub" id="fullInfo"></div>
-    <div class="sub">把所有打过的曲子重新抓一遍（约 500 个页面，50 分钟左右），用来校正平时靠游玩记录累积的分表。跑完后刷新本页即可。</div>
-    <div style="margin-top:10px"><button class="ghost" id="fullBtn">开始全量同步</button> <span class="sub" id="fullOut"></span></div></div>`;
+    <div class="sub">先扫一遍曲目列表，只重抓「没同步过」或「评级有变化」的曲子，用来校正平时靠游玩记录累积的分表。通常几分钟；一次最多抓 100 首（约 12 分钟），没抓完的再点一次接着抓。</div>
+    <div style="margin-top:10px"><button class="ghost" id="fullBtn">同步全量分表</button> <span class="sub" id="fullOut"></span></div></div>`;
   const infos = D.order.map(g => {
     const s = D.games[g].scores;
-    if (!s.full_synced_at) return `${LABEL[g]}：还没做过全量同步，分表里目前有 ${s.charts} 张谱面。`;
+    if (!s.full_synced_at) return `${LABEL[g]}：全量分表还没同步完，已同步 ${s.synced_songs} 首，分表里有 ${s.songs} 首 ${s.charts} 张谱面的成绩` + (s.pending ? `，还有 ${s.pending} 首待抓。` : '。');
     const days = Math.floor((Date.parse(D.date) - Date.parse(s.full_synced_at.slice(0, 10))) / 86400000);
     return `${LABEL[g]}：分表共 ${s.songs} 首 ${s.charts} 张谱面，上次全量同步 ${s.full_synced_at}` + (days > 30 ? `（已过 ${days} 天，建议再同步一次）` : '') + '。';
   });
@@ -316,7 +316,7 @@ async function startFetch(mode = 'quick') {
     out.textContent = '正在触发…';
     const r = await api(`workflows/${WORKFLOW}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: D.config.github_branch || 'main', inputs: { mode } }) });
     if (r.status !== 204) { out.textContent = `触发失败（HTTP ${r.status}），检查仓库名和令牌权限。`; return; }
-    if (full) { out.textContent = '已开始全量同步，大约 50 分钟。跑完后刷新本页。'; return; }
+    if (full) { out.textContent = '已开始同步，几分钟到十几分钟。跑完后刷新本页。'; return; }
     let run = null;
     while (Date.now() - started < 8 * 60 * 1000) {
       await sleep(run ? 8000 : 4000);
@@ -370,7 +370,7 @@ function renderGame() {
   html += `<h2>再涨 3% 就能加分的谱面<small>来自全量分表，还没进技能表的</small></h2>`;
   html += g.near_entry.length
     ? table(['谱面', '栏', '现在', '进表要', '打过', '涨 3% 可加'], g.near_entry.map(r => [song(r), (r.pool === 'hot' ? 'HOT' : '旧曲') + (r.pool_known ? '' : '?'), pct(r.my_ach), r.need_enter == null ? '已够' : pct(r.need_enter), r.play_count + ' 次', '+' + f2(r.potential)]))
-    : `<div class="empty">${g.scores.full_synced_at ? '暂无。' : '还没做过全量同步，这张表要同步后才有内容。'}</div>`;
+    : `<div class="empty">${g.scores.full_synced_at ? '暂无。' : '分表里还没有技能表以外的成绩，同步全量分表后才有内容。'}</div>`;
   html += `<h2>磨精度就能涨分</h2>`;
   html += table(['谱面', '现在', '目标', '涨分'], g.polish.map(r => [song(r), pct(r.my_ach), pct(r.target_ach), '+' + f2(r.gain)]));
 

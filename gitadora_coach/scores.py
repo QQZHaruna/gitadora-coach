@@ -5,7 +5,8 @@
 - skill 对象曲（每次抓分都有）：这 50 张的达成率一定是最新的。
 - 最近游玩记录（每次抓分都有）：刷新了纪录就更新，并累计游玩次数。
 
-结构：{gtype: {"full_synced_at": "YYYY-MM-DD HH:MM" | None, "listed": 曲目总数, "songs": {曲名: 同步日期},
+结构：{gtype: {"full_synced_at": "YYYY-MM-DD HH:MM" | None, "listed": 曲目总数, "pending": 还没抓的曲数,
+              "songs": {曲名: {"date": 同步日期, "ranks": 同步时列表页上各难度的评级图标}},
               "charts": {"曲名|part|diff": {...}}}}
 """
 
@@ -71,7 +72,6 @@ def apply_detail(game_scores: dict, name: str, charts: list[dict], now: str) -> 
             play_count=c.get("play_count", 0), clear_count=c.get("clear_count", 0), rank=c.get("rank"),
             score=c.get("score"), max_combo=c.get("max_combo"), counted_until=now,
         )
-    game_scores["songs"][name] = now[:10]
 
 
 def apply_skill_table(game_scores: dict, records: list[dict]) -> None:
@@ -92,6 +92,28 @@ def apply_plays(game_scores: dict, plays: list[dict]) -> None:
         _set_best(chart, p.get("level"), p.get("achievement"), p.get("skill"), "play")
 
 
+def select_songs_to_sync(played: list[dict], synced: dict, today: str, force: bool = False) -> list[dict]:
+    """从列表页扫到的「有评级图标的曲子」里，挑出这次需要打开详情页的。
+
+    没同步过的、列表页上评级图标和上次同步时不一样的，需要抓。force 时除了今天已抓过的全部重抓。
+    顺带把旧格式的记录（只有日期）补上当前的评级图标作为基准。
+    """
+    todo = []
+    for song in played:
+        record = synced.get(song["name"])
+        if isinstance(record, str):  # 旧格式只记了日期
+            record = synced[song["name"]] = {"date": record, "ranks": None}
+        if record is None:
+            todo.append(song)
+        elif force and record["date"] != today:
+            todo.append(song)
+        elif record["ranks"] is None:
+            record["ranks"] = song["ranks"]
+        elif record["ranks"] != song["ranks"]:
+            todo.append(song)
+    return todo
+
+
 def summary(game_scores: dict) -> dict:
     charts = game_scores.get("charts", {})
     return {
@@ -99,4 +121,6 @@ def summary(game_scores: dict) -> dict:
         "charts": sum(1 for c in charts.values() if c["achievement"] is not None),
         "songs": len({c["name"] for c in charts.values() if c["achievement"] is not None}),
         "listed": game_scores.get("listed", 0),
+        "synced_songs": len(game_scores.get("songs", {})),
+        "pending": game_scores.get("pending"),
     }

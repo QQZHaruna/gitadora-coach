@@ -279,6 +279,27 @@ class FullTable(unittest.TestCase):
         self.assertEqual((chart["achievement"], chart["skill"], chart["play_count"]), (80.0, 116.8, 3))
         self.assertEqual(chart["last_played"], "2026-12-05 20:05")
 
+    def test_sync_only_fetches_new_or_changed_songs(self):
+        played = [
+            {"name": "New", "ranks": [None, "A", None, None]},
+            {"name": "Same", "ranks": [None, "S", "A", None]},
+            {"name": "Changed", "ranks": [None, "S", "S", None]},
+            {"name": "OldFormat", "ranks": ["SS", None, None, None]},
+        ]
+        synced = {
+            "Same": {"date": "2026-12-01", "ranks": [None, "S", "A", None]},
+            "Changed": {"date": "2026-12-01", "ranks": [None, "S", "A", None]},
+            "OldFormat": "2026-12-01",
+        }
+        todo = scores.select_songs_to_sync(played, synced, "2026-12-20")
+        self.assertEqual([s["name"] for s in todo], ["New", "Changed"])
+        self.assertEqual(synced["OldFormat"], {"date": "2026-12-01", "ranks": ["SS", None, None, None]})
+        # force：今天已经抓过且没变化的不重复抓，其余全部重抓
+        same_day = scores.select_songs_to_sync(played, synced, "2026-12-01", force=True)
+        self.assertEqual([s["name"] for s in same_day], ["New", "Changed"])
+        later = scores.select_songs_to_sync(played, synced, "2026-12-20", force=True)
+        self.assertEqual([s["name"] for s in later], ["New", "Same", "Changed", "OldFormat"])
+
     def test_skill_table_fills_missing_charts(self):
         g = scores.game({}, "dm")
         scores.apply_skill_table(g, [{"name": "A", "part": "D", "diff": "EXT", "level": 7.0, "achievement": 90.0, "skill": 126.0}])
