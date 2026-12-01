@@ -40,11 +40,24 @@ def _focus_line(index: int, f: dict) -> str:
 def build_message(result: dict) -> tuple[str, str]:
     """推送标题和正文。正文控制在一屏以内，细节去看板看。"""
     main = result["games"][result["order"][0]]
-    title = "GITADORA · " + " / ".join(
+    # 有的推送渠道（Server酱免费版）卡片上只显示标题，所以把最要紧的信息都放进标题，并控制在 32 字以内
+    title = " / ".join(
         f"{SHORT[g]} {result['games'][g]['total']:.2f}"
-        + (f"（{_signed(result['games'][g]['delta']['total'])}）" if result["games"][g]["delta"]["total"] else "")
+        + (f"({_signed(result['games'][g]['delta']['total'])})" if result["games"][g]["delta"]["total"] else "")
         for g in result["order"]
     )
+    if result.get("stale"):
+        title = "抓分失败 · " + title
+    else:
+        extras = []
+        achieved = sum(1 for e in main["events"] if e["outcome"] == "achieved")
+        if achieved:
+            extras.append(f"课题达成{achieved}")
+        if main["delta"]["improved"]:
+            extras.append(f"涨分{len(main['delta']['improved'])}张")
+        if main["delta"]["new"]:
+            extras.append(f"新进表{len(main['delta']['new'])}")
+        title += " " + (" ".join(extras) if extras else "无变化")
     lines = []
     if result.get("stale"):
         lines.append(f"⚠ 成绩没有更新：{result['stale']}")
