@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
+import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -236,6 +237,16 @@ DETAIL_HTML = """
   <tr><td class="idx_tb h l">達成率</td><td class="r">76.76%</td></tr>
   <tr><td class="idx_tb h l">ハイスコア</td><td class="r">707440</td></tr>
   <tr><td class="idx_tb h l">MAX COMBO</td><td class="r">137</td></tr></tbody></table>"""
+
+
+class Session(unittest.TestCase):
+    def test_login_cookie_survives_cookies_set_by_the_server(self):
+        session = eagate.make_session("M573SSID=abc; other=1")
+        # 模拟网站中途下发了别的 cookie
+        session.cookies.set("AWSALB", "xyz", domain="p.eagate.573.jp", path="/")
+        prepared = session.prepare_request(requests.Request("GET", eagate.BASE.format(version="v") + "profile.html"))
+        sent = dict(pair.split("=", 1) for pair in prepared.headers["Cookie"].split("; "))
+        self.assertEqual(sent, {"M573SSID": "abc", "other": "1", "AWSALB": "xyz"})
 
 
 class FullTable(unittest.TestCase):

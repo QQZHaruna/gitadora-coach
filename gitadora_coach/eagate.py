@@ -16,6 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 
 BASE = "https://p.eagate.573.jp/game/gfdm/gitadora_{version}/p/playdata/"
+COOKIE_DOMAIN = "p.eagate.573.jp"
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -23,9 +24,10 @@ USER_AGENT = (
 REQUEST_GAP_SECONDS = 2.0
 MAX_HISTORY_PAGES = 8  # 网站目前只保留最近 20 次（4 页），留点余量
 CATEGORY_COUNT = 37  # 曲別成績按曲名分的类别数：数字・記号、A~Z、あ行~わ行
-FULL_SYNC_GAP_SECONDS = 4.0  # 全量同步时每个详情页之间的间隔
+FULL_SYNC_GAP_SECONDS = 6.0  # 全量同步时每个详情页之间的间隔
 FULL_SYNC_REST_EVERY = 50  # 每抓这么多个详情页，额外歇一会儿
-FULL_SYNC_REST_SECONDS = 20.0
+FULL_SYNC_REST_SECONDS = 30.0
+FULL_SYNC_RETRY_WAIT_SECONDS = 60.0  # 详情页异常时等这么久再试一次，只试一次
 
 _FLOAT = re.compile(r"\d+(?:\.\d+)?")
 _INT = re.compile(r"\d+")
@@ -55,14 +57,18 @@ class PageStructureError(Exception):
 
 
 def make_session(cookie_header: str) -> requests.Session:
+    """登录 cookie 要放进 cookie jar，不能直接写成 Cookie 请求头。
+
+    requests 只要 jar 里有任何 cookie，就会用 jar 的内容覆盖手写的 Cookie 头。
+    网站在连续访问十几分钟后会下发别的 cookie，手写的登录 cookie 就被顶掉、变成未登录
+    （全量同步两次都断在第 16~17 分钟，就是这个原因）。
+    """
     session = requests.Session()
-    session.headers.update(
-        {
-            "User-Agent": USER_AGENT,
-            "Accept-Language": "ja,en;q=0.8",
-            "Cookie": cookie_header.strip(),
-        }
-    )
+    session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "ja,en;q=0.8"})
+    for part in cookie_header.split(";"):
+        name, sep, value = part.strip().partition("=")
+        if sep and name:
+            session.cookies.set(name, value, domain=COOKIE_DOMAIN, path="/")
     return session
 
 
@@ -355,6 +361,13 @@ def fetch_full_scores(
         url, soup = _get(session, urljoin(base, song["href"]), None, "")
         charts = parse_music_detail(soup, default_part)
         if not charts:
-            raise PageStructureError(f"详情页里找不到成绩表：登录中途失效，或页面改版了（{song['name']}）")
+            # 实测偶尔会有一页临时拿不到内容，过一会儿就好。等一分钟再试一次，还不行就停，不反复重试。
+            said = " ".join(soup.get_text(" ", strip=True).split())[:120]
+            log(f"[full] 「{song['name']}」的详情页没有成绩表（页面内容：{said}）。{FULL_SYNC_RETRY_WAIT_SECONDS:.0f} 秒后再试一次")
+            time.sleep(FULL_SYNC_RETRY_WAIT_SECONDS)
+            url, soup = _get(session, urljoin(base, song["href"]), None, "")
+            charts = parse_music_detail(soup, default_part)
+        if not charts:
+            raise PageStructureError(f"详情页里找不到成绩表：登录中途失效，或被网站限制访问了（{song['name']}）")
         on_song(song["name"], charts)
     return {"listed": len(songs), "played": len(played), "fetched": len(todo), "complete": limit is None}

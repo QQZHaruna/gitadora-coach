@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "quick = 平时的抓分；full = 全量同步所有打过的曲子（约 35 分钟）"
+        description: "quick = 平时的抓分；full = 全量同步所有打过的曲子（约 50 分钟）"
         type: choice
         options: [quick, full]
         default: quick

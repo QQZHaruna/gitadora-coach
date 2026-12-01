@@ -280,7 +280,7 @@ function renderSettings() {
     <div style="margin-top:10px"><button class="ghost" id="r_save">保存</button> <span class="sub" id="r_saved"></span></div></div>
     <h2>全量同步<small>大约每月一次</small></h2><div class="card">
     <div class="sub" id="fullInfo"></div>
-    <div class="sub">把所有打过的曲子重新抓一遍（约 500 个页面，35 分钟左右），用来校正平时靠游玩记录累积的分表。跑完后刷新本页即可。</div>
+    <div class="sub">把所有打过的曲子重新抓一遍（约 500 个页面，50 分钟左右），用来校正平时靠游玩记录累积的分表。跑完后刷新本页即可。</div>
     <div style="margin-top:10px"><button class="ghost" id="fullBtn">开始全量同步</button> <span class="sub" id="fullOut"></span></div></div>`;
   const infos = D.order.map(g => {
     const s = D.games[g].scores;
@@ -316,7 +316,7 @@ async function startFetch(mode = 'quick') {
     out.textContent = '正在触发…';
     const r = await api(`workflows/${WORKFLOW}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: D.config.github_branch || 'main', inputs: { mode } }) });
     if (r.status !== 204) { out.textContent = `触发失败（HTTP ${r.status}），检查仓库名和令牌权限。`; return; }
-    if (full) { out.textContent = '已开始全量同步，大约 35 分钟。跑完后刷新本页。'; return; }
+    if (full) { out.textContent = '已开始全量同步，大约 50 分钟。跑完后刷新本页。'; return; }
     let run = null;
     while (Date.now() - started < 8 * 60 * 1000) {
       await sleep(run ? 8000 : 4000);
