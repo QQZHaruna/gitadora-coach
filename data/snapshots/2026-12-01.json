@@ -1,0 +1,425 @@
+{
+ "date": "2026-12-01",
+ "fetched_at": "2026-12-01 18:48",
+ "player_name": "QQZ",
+ "profile": {
+  "dm": {
+   "skill": 6337.18,
+   "all_skill": 49538.21,
+   "max_clear_level": 8.8,
+   "clear_count": 477.0,
+   "max_fc_level": 6.7,
+   "fc_count": 38.0,
+   "max_exc_level": 0.0,
+   "exc_count": 0.0
+  }
+ },
+ "games": {
+  "dm": {
+   "hot": [
+    {
+     "name": "チョンマゲ航空①便",
+     "part": "D",
+     "diff": "EXT",
+     "level": 8.2,
+     "achievement": 88.69,
+     "skill": 145.45
+    },
+    {
+     "name": "New Order",
+     "part": "D",
+     "diff": "MAS",
+     "level": 8.45,
+     "achievement": 78.89,
+     "skill": 133.32
+    },
+    {
+     "name": "Over Time Groove",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.8,
+     "achievement": 85.37,
+     "skill": 133.17
+    },
+    {
+     "name": "ANEMONE -GITADORA EDITION-",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.0,
+     "achievement": 95.09,
+     "skill": 133.12
+    },
+    {
+     "name": "Questions That Should Not Be Answered",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.6,
+     "achievement": 86.41,
+     "skill": 131.34
+    },
+    {
+     "name": "GHOST",
+     "part": "D",
+     "diff": "MAS",
+     "level": 8.8,
+     "achievement": 74.13,
+     "skill": 130.46
+    },
+    {
+     "name": "耳鳴の理ー理ー理ー",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.1,
+     "achievement": 90.6,
+     "skill": 128.65
+    },
+    {
+     "name": "咲い咄",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.8,
+     "achievement": 94.59,
+     "skill": 128.64
+    },
+    {
+     "name": "アイスクリームマジック",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.4,
+     "achievement": 85.78,
+     "skill": 126.95
+    },
+    {
+     "name": "冥 (GITADORA Edition)",
+     "part": "D",
+     "diff": "EXT",
+     "level": 8.1,
+     "achievement": 77.71,
+     "skill": 125.89
+    },
+    {
+     "name": "Prowler",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.4,
+     "achievement": 84.16,
+     "skill": 124.55
+    },
+    {
+     "name": "ヴァンパイア",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.0,
+     "achievement": 88.82,
+     "skill": 124.34
+    },
+    {
+     "name": "不可逆のモルタ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.0,
+     "achievement": 88.23,
+     "skill": 123.52
+    },
+    {
+     "name": "あおばの足音",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.5,
+     "achievement": 94.25,
+     "skill": 122.52
+    },
+    {
+     "name": "鉄拳制裁☆目覚めのキッス♡ feat.民安ともえ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.5,
+     "achievement": 81.6,
+     "skill": 122.4
+    },
+    {
+     "name": "Ramen Messiah: Type A",
+     "part": "D",
+     "diff": "MAS",
+     "level": 6.9,
+     "achievement": 88.5,
+     "skill": 122.13
+    },
+    {
+     "name": "華麗なる！音戯探偵ひなビタ♫",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.6,
+     "achievement": 92.43,
+     "skill": 122.0
+    },
+    {
+     "name": "FAKE TIME",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.3,
+     "achievement": 82.98,
+     "skill": 121.15
+    },
+    {
+     "name": "残花一閃",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.2,
+     "achievement": 83.85,
+     "skill": 120.74
+    },
+    {
+     "name": "天上天下唯我独尊",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.7,
+     "achievement": 90.04,
+     "skill": 120.65
+    },
+    {
+     "name": "怪獣の花唄",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.1,
+     "achievement": 84.22,
+     "skill": 119.59
+    },
+    {
+     "name": "ギミギミエンターテイメント",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.1,
+     "achievement": 83.89,
+     "skill": 119.12
+    },
+    {
+     "name": "Bellatrix",
+     "part": "D",
+     "diff": "ADV",
+     "level": 6.4,
+     "achievement": 92.24,
+     "skill": 118.06
+    },
+    {
+     "name": "水槽のクジラ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.7,
+     "achievement": 88.1,
+     "skill": 118.05
+    },
+    {
+     "name": "夢色ワンダー",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.3,
+     "achievement": 92.94,
+     "skill": 117.1
+    }
+   ],
+   "other": [
+    {
+     "name": "Zero Visibility",
+     "part": "D",
+     "diff": "EXT",
+     "level": 8.3,
+     "achievement": 84.78,
+     "skill": 140.73
+    },
+    {
+     "name": "スイーツはとまらない♪",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.35,
+     "achievement": 94.61,
+     "skill": 139.07
+    },
+    {
+     "name": "Crystal Breath feat. Sennzai",
+     "part": "D",
+     "diff": "MAS",
+     "level": 8.45,
+     "achievement": 81.13,
+     "skill": 137.1
+    },
+    {
+     "name": "Celestial Future",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.6,
+     "achievement": 87.52,
+     "skill": 133.03
+    },
+    {
+     "name": "タンポポ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.85,
+     "achievement": 95.74,
+     "skill": 131.16
+    },
+    {
+     "name": "ここからよろしく大作戦143",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.7,
+     "achievement": 97.88,
+     "skill": 131.15
+    },
+    {
+     "name": "Astrum",
+     "part": "D",
+     "diff": "EXT",
+     "level": 8.6,
+     "achievement": 75.92,
+     "skill": 130.58
+    },
+    {
+     "name": "惨事のヒロイン、朝を待つ。",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.4,
+     "achievement": 87.18,
+     "skill": 129.02
+    },
+    {
+     "name": "虹の先に何があるか - Remaster -",
+     "part": "D",
+     "diff": "MAS",
+     "level": 8.0,
+     "achievement": 80.31,
+     "skill": 128.49
+    },
+    {
+     "name": "未練タラッタ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.55,
+     "achievement": 97.27,
+     "skill": 127.42
+    },
+    {
+     "name": "夢色☆スパイラル!!!!!",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.85,
+     "achievement": 81.03,
+     "skill": 127.21
+    },
+    {
+     "name": "雷鳴",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.05,
+     "achievement": 90.21,
+     "skill": 127.19
+    },
+    {
+     "name": "Arcadia",
+     "part": "D",
+     "diff": "MAS",
+     "level": 8.4,
+     "achievement": 75.57,
+     "skill": 126.95
+    },
+    {
+     "name": "摩天楼ノ特異点〜Anti;HERO",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.6,
+     "achievement": 95.98,
+     "skill": 126.69
+    },
+    {
+     "name": "今夜はパジャマパーティ",
+     "part": "D",
+     "diff": "MAS",
+     "level": 6.5,
+     "achievement": 97.31,
+     "skill": 126.5
+    },
+    {
+     "name": "Fatal Attraction",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.1,
+     "achievement": 89.01,
+     "skill": 126.39
+    },
+    {
+     "name": "Crescent:Letter",
+     "part": "D",
+     "diff": "ADV",
+     "level": 6.8,
+     "achievement": 92.69,
+     "skill": 126.05
+    },
+    {
+     "name": "Black Apple",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.3,
+     "achievement": 86.28,
+     "skill": 125.96
+    },
+    {
+     "name": "Four Leaves",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.0,
+     "achievement": 89.22,
+     "skill": 124.9
+    },
+    {
+     "name": "累乗のカルマ",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.35,
+     "achievement": 97.92,
+     "skill": 124.35
+    },
+    {
+     "name": "空色デイズ",
+     "part": "D",
+     "diff": "MAS",
+     "level": 7.2,
+     "achievement": 85.68,
+     "skill": 123.37
+    },
+    {
+     "name": "愛はToxic! feat.LilyMone",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.8,
+     "achievement": 90.49,
+     "skill": 123.06
+    },
+    {
+     "name": "Drizzly Venom",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.35,
+     "achievement": 96.85,
+     "skill": 122.99
+    },
+    {
+     "name": "さよならストローク",
+     "part": "D",
+     "diff": "EXT",
+     "level": 6.3,
+     "achievement": 97.42,
+     "skill": 122.74
+    },
+    {
+     "name": "GALAXY WAVE",
+     "part": "D",
+     "diff": "EXT",
+     "level": 7.3,
+     "achievement": 83.68,
+     "skill": 122.17
+    }
+   ]
+  }
+ }
+}

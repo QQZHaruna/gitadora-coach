@@ -1,0 +1,12 @@
+# 密钥和登录信息，绝不提交
+.env
+data/browser_profile/
+data/raw/
+
+# 生成物和演示数据
+site/
+site_demo/
+data_demo/
+data/cache/
+__pycache__/
+*.pyc

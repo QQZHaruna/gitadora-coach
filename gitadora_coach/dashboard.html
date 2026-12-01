@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<title>GITADORA 练习看板</title>
+<style>
+:root {
+  --page: #f9f9f7; --surface: #fcfcfb; --line: #e4e3df; --ink: #0b0b0b; --ink2: #52514e; --ink3: #8a8983;
+  --series: #2a78d6; --good: #0a7a0a; --warn-bg: #fff3d6; --warn-ink: #6b4a00; --chip: #efeeea;
+  --bas: #2a78d6; --adv: #b07a00; --ext: #d03b3b; --mas: #6250d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d; --surface: #1a1a19; --line: #32322f; --ink: #f0efec; --ink2: #c3c2b7; --ink3: #8f8e86;
+    --series: #3987e5; --good: #2bbf2b; --warn-bg: #3a2e0a; --warn-ink: #f5d98a; --chip: #2a2a28;
+    --bas: #6da7ec; --adv: #e0a52a; --ext: #e66767; --mas: #9085e9;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+}
+main { max-width: 760px; margin: 0 auto; }
+header { padding: 20px 0 8px; }
+h1 { font-size: 20px; margin: 0; }
+.meta { color: var(--ink2); font-size: 13px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+h2 small { font-weight: 400; color: var(--ink2); font-size: 13px; margin-left: 6px; }
+.banner { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+.tabs { display: flex; gap: 6px; margin: 12px 0 4px; position: sticky; top: 0; background: var(--page); padding: 8px 0; z-index: 2; }
+.tabs button { flex: 1; padding: 9px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 10px; font: inherit; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 560px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+.tile, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.tile .k { color: var(--ink2); font-size: 12px; }
+.tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tile .s { color: var(--ink2); font-size: 12px; }
+.up { color: var(--good); font-weight: 600; }
+.card { margin-bottom: 8px; }
+.card .top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.card .name { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.chip { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--ink2); font-size: 12px; white-space: nowrap; }
+.diff { font-weight: 600; font-variant-numeric: tabular-nums; }
+.diff.BAS { color: var(--bas); } .diff.ADV { color: var(--adv); } .diff.EXT { color: var(--ext); } .diff.MAS { color: var(--mas); }
+.goal { margin-top: 6px; font-variant-numeric: tabular-nums; }
+.goal b { font-size: 17px; }
+.sub { color: var(--ink2); font-size: 13px; margin-top: 4px; }
+.bar { height: 6px; border-radius: 3px; background: var(--chip); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--series); border-radius: 3px; }
+.coach { white-space: pre-wrap; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { color: var(--ink2); font-weight: 500; font-size: 12px; }
+th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 150px; overflow-wrap: anywhere; }
+tr:last-child td { border-bottom: 0; }
+.ranked th:first-child, .ranked td:first-child { min-width: 0; white-space: nowrap; color: var(--ink2); }
+.ranked th:nth-child(2), .ranked td:nth-child(2) { text-align: left; white-space: normal; min-width: 150px; overflow-wrap: anywhere; }
+.empty { color: var(--ink2); font-size: 14px; padding: 10px 0; }
+details { margin-top: 8px; }
+summary { cursor: pointer; padding: 10px 0; color: var(--ink); font-weight: 600; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+label { display: block; font-size: 12px; color: var(--ink2); }
+input, select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: var(--ink); font: inherit; font-size: 16px; }
+.out { margin-top: 10px; font-variant-numeric: tabular-nums; }
+button.act { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ink); background: var(--ink); color: var(--page); font: inherit; font-weight: 600; }
+button.act:disabled { opacity: .5; }
+.fetch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.fetch .sub { margin-top: 0; }
+.fetch a, .out a { color: var(--series); }
+button.ghost { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); font: inherit; font-size: 13px; }
+.chartbox { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px 4px; }
+.chartbox svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--page); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -130%); display: none; font-variant-numeric: tabular-nums; }
+.rules { color: var(--ink2); font-size: 13.5px; padding-left: 18px; margin: 6px 0; }
+footer { color: var(--ink3); font-size: 12px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>GITADORA 练习看板</h1>
+  <div class="meta" id="meta"></div>
+  <div class="fetch"><button class="act" id="fetchBtn">下机了，抓分</button><span class="sub" id="fetchOut"></span></div>
+</header>
+<div id="banner"></div>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div id="app"></div>
+<section id="settings"></section>
+<footer id="foot"></footer>
+</main>
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const LABEL = { dm: 'DrumMania', gf: 'GuitarFreaks' };
+const KIND = { below_avg: '低于同段平均', not_in_list: '未收录的热门曲', polish: '磨精度' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f2 = n => (n == null ? '–' : Number(n).toFixed(2));
+const pct = n => (n == null ? '–' : Number(n).toFixed(2) + '%');
+const rate = n => (n == null ? '–' : Math.round(n * 100) + '%');
+const signed = n => (n == null ? '' : (n > 0 ? '+' : '') + Number(n).toFixed(2));
+const tag = r => `<span class="chip"><span class="diff ${esc(r.diff)}">${esc(r.diff)}-${esc(r.part)}</span> ${f2(r.level)}</span>`;
+const calcSkill = (level, ach) => Math.floor(Math.round(level * 100) * Math.round(ach * 100) * 20 / 10000) / 100;
+const needAch = (level, skill) => level > 0 ? Math.ceil(skill / (level * 20) * 10000 - 1e-9) / 100 : 0;
+const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+let current = store.get('gtype');
+if (!D.games[current]) current = D.order[0];
+
+function renderMeta() {
+  document.getElementById('meta').textContent = `${D.player_name} · 数据日期 ${D.date} · 更新于 ${D.generated_at}`;
+  document.getElementById('banner').innerHTML = D.stale ? `<div class="banner">成绩没有更新：${esc(D.stale)}。下面显示的是上一次成功抓取的数据。</div>` : '';
+  document.getElementById('foot').textContent = '对比基准来自 gsv.fun 的同分段玩家统计；练习规则参考 note 文章《DrumMania上達論》。';
+}
+
+function renderTabs() {
+  const el = document.getElementById('tabs');
+  if (D.order.length < 2) { el.style.display = 'none'; return; }
+  el.innerHTML = D.order.map(g => `<button role="tab" data-g="${g}" aria-selected="${g === current}">${LABEL[g]} ${f2(D.games[g].total)}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; current = b.dataset.g; store.set('gtype', current); renderTabs(); renderGame(); };
+}
+
+function focusCard(f) {
+  let goal;
+  if (f.kind === 'not_in_list') {
+    goal = f.target_ach == null ? '通关即可进表' : `打到 <b>${pct(f.target_ach)}</b> 进表`;
+    goal += ` <span class="sub">同段平均 ${pct(f.avg_ach)}（${f2(f.avg_skill)}），${rate(f.rate)} 的人收录</span>`;
+  } else {
+    goal = `${pct(f.current_ach)} → <b>${pct(f.target_ach)}</b> <span class="sub">${f2(f.current)} → ${f2(f.target_skill)}</span>`;
+  }
+  const bits = [`第 ${f.day}/${D.config.rotate_days} 天`, `近一周打了 ${f.tries_week} 次`];
+  if (f.best_ach_week != null) bits.push(`近一周最好 ${pct(f.best_ach_week)}`);
+  if (f.allowed_greats != null) bits.push(`FC 时最多 ${f.allowed_greats} 个 GREAT`);
+  return `<div class="card"><div class="top"><span class="name">${esc(f.name)}</span>${tag(f)}<span class="chip">${KIND[f.kind]}</span><span class="chip">${f.pool === 'hot' ? 'HOT' : '旧曲'}</span></div>
+    <div class="goal">${goal}</div><div class="sub">${bits.join(' · ')}</div>
+    <div class="bar"><i style="width:${Math.min(100, f.day / D.config.rotate_days * 100)}%"></i></div></div>`;
+}
+
+function table(head, rows) {
+  if (!rows.length) return '<div class="empty">暂无。</div>';
+  return `<div class="scroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const song = r => `${esc(r.name)}<br>${tag(r)}`;
+
+function sessionBlock(g) {
+  const s = g.plays.last_session;
+  if (!s) return '<div class="empty">还没有抓到游玩记录。</div>';
+  let html = `<div class="tiles">
+    <div class="tile"><div class="k">游玩日</div><div class="v" style="font-size:17px">${esc(s.date)}</div><div class="s">${s.plays} 次（网站只保留最近 20 次）</div></div>
+    <div class="tile"><div class="k">PERFECT 率</div><div class="v">${rate(s.perfect_rate)}</div><div class="s">GREAT ${rate(s.great_rate)} · MISS ${rate(s.miss_rate)}</div></div>`;
+  const t = g.plays.timing;
+  if (t) {
+    const word = { early: '整体偏早', late: '整体偏晚', balanced: '早晚均衡' }[t.verdict];
+    html += `<div class="tile"><div class="k">判定倾向（近 ${t.plays} 次）</div><div class="v" style="font-size:17px">${word}</div><div class="s">FAST ${t.fast} · SLOW ${t.slow}（${rate(t.fast_ratio)} 偏早）</div></div>`;
+  }
+  html += '</div>';
+  html += '<div style="margin-top:8px">' + table(['谱面', '次数', '最好达成率', 'skill'], s.charts.map(c => [song(c), c.tries, pct(c.best_ach), f2(c.best_skill)])) + '</div>';
+  return html;
+}
+
+function changesBlock(g) {
+  const d = g.delta, rows = [];
+  for (const e of g.events) rows.push(`<div class="card"><span class="chip">${e.outcome === 'achieved' ? '课题达成' : '课题轮换'}</span> ${esc(e.name)} ${tag(e)} <span class="sub">${f2(e.baseline)} → ${f2(e.final)}，练了 ${e.days} 天</span></div>`);
+  for (const r of d.improved) rows.push(`<div class="card">${esc(r.name)} ${tag(r)} <span class="up">${signed(r.to_skill - r.from_skill)}</span> <span class="sub">${pct(r.from_ach)} → ${pct(r.to_ach)}</span></div>`);
+  for (const r of d.new) rows.push(`<div class="card"><span class="chip">新进表</span> ${esc(r.name)} ${tag(r)} <span class="sub">${pct(r.to_ach)} · ${f2(r.to_skill)}</span></div>`);
+  return rows.length ? rows.join('') : '<div class="empty">和上一次抓取相比没有变化。</div>';
+}
+
+function historyChart(gtype) {
+  const pts = D.history.filter(h => h[gtype] != null).map(h => ({ d: h.date, v: h[gtype] }));
+  if (pts.length < 2) return '<div class="empty">历史数据不足两天，曲线明天开始出现。</div>';
+  const W = 600, H = 170, L = 8, R = 8, T = 14, B = 22;
+  const t0 = Date.parse(pts[0].d), t1 = Date.parse(pts[pts.length - 1].d);
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+  const x = p => L + (t1 === t0 ? 0.5 : (Date.parse(p.d) - t0) / (t1 - t0)) * (W - L - R);
+  const y = p => T + (1 - (p.v - lo) / (hi - lo)) * (H - T - B);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + x(p).toFixed(1) + ' ' + y(p).toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  return `<div class="chartbox" id="chartbox" data-pts='${esc(JSON.stringify(pts.map(p => [x(p), y(p), p.d, p.v])))}'>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${LABEL[gtype]} skill 变化，${esc(pts[0].d)} ${f2(pts[0].v)} 到 ${esc(last.d)} ${f2(last.v)}">
+      <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)" />
+      <path d="${path}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <circle cx="${x(last)}" cy="${y(last)}" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2" />
+      <line id="cross" y1="${T}" y2="${H - B}" stroke="var(--ink3)" stroke-dasharray="3 3" visibility="hidden" />
+      <circle id="dot" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2" visibility="hidden" />
+      <text x="${L}" y="${H - 6}" font-size="11" fill="var(--ink2)">${esc(pts[0].d)}</text>
+      <text x="${W - R}" y="${H - 6}" font-size="11" fill="var(--ink2)" text-anchor="end">${esc(last.d)}</text>
+      <text x="${L}" y="11" font-size="11" fill="var(--ink2)">${f2(hi)}</text>
+      <text x="${W - R}" y="${Math.max(11, y(last) - 8)}" font-size="12" fill="var(--ink)" text-anchor="end" font-weight="600">${f2(last.v)}</text>
+    </svg><div class="tip" id="tip"></div></div>
+    <details><summary>按天查看</summary>${table(['日期', 'skill', '变化'], pts.slice().reverse().map((p, i, a) => [esc(p.d), f2(p.v), a[i + 1] ? signed(p.v - a[i + 1].v) : '']))}</details>`;
+}
+
+function bindChart() {
+  const box = document.getElementById('chartbox');
+  if (!box) return;
+  const pts = JSON.parse(box.dataset.pts), svg = box.querySelector('svg');
+  const cross = box.querySelector('#cross'), dot = box.querySelector('#dot'), tip = box.querySelector('#tip');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * 600;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p[0] - sx) < Math.abs(best[0] - sx)) best = p;
+    cross.setAttribute('x1', best[0]); cross.setAttribute('x2', best[0]); cross.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', best[0]); dot.setAttribute('cy', best[1]); dot.setAttribute('visibility', 'visible');
+    tip.textContent = `${best[2]} · ${f2(best[3])}`;
+    tip.style.display = 'block';
+    const left = Math.min(Math.max(best[0] / 600 * r.width + svg.offsetLeft, 60), box.clientWidth - 60);
+    tip.style.left = left + 'px';
+    tip.style.top = (best[1] / 170 * r.height + svg.offsetTop) + 'px';
+  };
+  const leave = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); tip.style.display = 'none'; };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', leave);
+}
+
+function toolsBlock(g) {
+  const mid = ((g.level_range.low + g.level_range.high) / 2).toFixed(2);
+  return `<div class="card"><b>目标换算</b>
+      <div class="form" style="margin-top:8px"><div><label for="t_target">目标总 skill</label><input id="t_target" type="number" inputmode="decimal" step="50" value="${g.target}"></div></div>
+      <div class="out" id="t_out"></div></div>
+    <div class="card"><b>这张谱面值多少分</b>
+      <div class="form" style="margin-top:8px">
+        <div><label for="c_level">难度值</label><input id="c_level" type="number" inputmode="decimal" step="0.05" value="${mid}"></div>
+        <div><label for="c_ach">达成率 %</label><input id="c_ach" type="number" inputmode="decimal" step="0.01" value="90"></div>
+        <div><label for="c_pool">栏位</label><select id="c_pool"><option value="other">旧曲</option><option value="hot">HOT</option></select></div>
+      </div><div class="out" id="c_out"></div></div>
+    <div class="card"><b>FC 时最多能出几个 GREAT</b>
+      <div class="form" style="margin-top:8px">
+        <div><label for="g_notes">总物量</label><input id="g_notes" type="number" inputmode="numeric" value="900"></div>
+        <div><label for="g_level">难度值</label><input id="g_level" type="number" inputmode="decimal" step="0.05" value="${mid}"></div>
+        <div><label for="g_skill">想拿到的 skill</label><input id="g_skill" type="number" inputmode="decimal" step="0.5" value="${g.per_song_target}"></div>
+      </div><div class="out" id="g_out"></div></div>`;
+}
+
+function bindTools(g) {
+  const v = id => parseFloat(document.getElementById(id).value);
+  const run = () => {
+    const target = v('t_target');
+    if (target > 0) {
+      const per = target / 50;
+      document.getElementById('t_out').innerHTML = `每首平均要 <b>${f2(per)}</b>。达成率 95% 时对应难度 ${f2(per / 19)}，80% 时对应 ${f2(per / 16)}；离现在还差 ${f2(Math.max(0, target - g.total))}。`;
+    }
+    const level = v('c_level'), ach = v('c_ach'), pool = document.getElementById('c_pool').value;
+    if (level > 0 && ach >= 0 && ach <= 100) {
+      const s = calcSkill(level, ach), floor = g.floors[pool];
+      const gain = s - floor;
+      document.getElementById('c_out').innerHTML = `skill <b>${f2(s)}</b>。你这一栏的第 25 名是 ${f2(floor)}：` + (gain > 0 ? `新曲进表能让总分 <span class="up">${signed(gain)}</span>。` : `还进不了表，至少要打到 ${pct(needAch(level, floor + 0.01))}。`);
+    }
+    const notes = v('g_notes'), gl = v('g_level'), gs = v('g_skill');
+    if (notes > 0 && gl > 0 && gs > 0) {
+      const max = gl * 20;
+      document.getElementById('g_out').innerHTML = gs > max ? `这张谱面满分只有 ${f2(max)}，拿不到 ${f2(gs)}。` : `需要达成率 ${pct(needAch(gl, gs))}，全连的前提下最多 <b>${Math.floor((1 - gs / max) * 2 * notes)}</b> 个 GREAT。`;
+    }
+  };
+  for (const id of ['t_target', 'c_level', 'c_ach', 'c_pool', 'g_notes', 'g_level', 'g_skill']) document.getElementById(id).addEventListener('input', run);
+  run();
+}
+
+// ---------- 抓分按钮：触发云端运行，等它跑完自动刷新 ----------
+const WORKFLOW = 'fetch.yml';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function renderSettings() {
+  document.getElementById('settings').innerHTML = `<h2>抓分设置<small>只需填一次</small></h2><div class="card">
+    <div class="sub">「抓分」按钮通过 GitHub 触发一次云端运行。访问令牌只保存在这台设备的浏览器里，不会上传。</div>
+    <div class="form" style="margin-top:8px">
+      <div><label for="r_repo">GitHub 仓库（用户名/仓库名）</label><input id="r_repo" autocomplete="off" autocapitalize="off" value="${esc(store.get('repo') || D.config.github_repo)}"></div>
+      <div><label for="r_token">访问令牌（该仓库的 Actions 读写权限）</label><input id="r_token" type="password" autocomplete="off" value="${esc(store.get('token'))}"></div>
+    </div>
+    <div style="margin-top:10px"><button class="ghost" id="r_save">保存</button> <span class="sub" id="r_saved"></span></div></div>`;
+  document.getElementById('r_save').onclick = () => {
+    store.set('repo', document.getElementById('r_repo').value.trim());
+    store.set('token', document.getElementById('r_token').value.trim());
+    document.getElementById('r_saved').textContent = '已保存。';
+  };
+}
+
+async function startFetch() {
+  const btn = document.getElementById('fetchBtn'), out = document.getElementById('fetchOut');
+  const repo = store.get('repo') || D.config.github_repo, token = store.get('token');
+  if (!repo || !token) {
+    out.textContent = '先在页面底部填好抓分设置。';
+    document.getElementById('settings').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  const api = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/${path}`, {
+    ...init, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+  });
+  btn.disabled = true;
+  const started = Date.now();
+  const elapsed = () => Math.round((Date.now() - started) / 1000) + ' 秒';
+  try {
+    out.textContent = '正在触发…';
+    const r = await api(`workflows/${WORKFLOW}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: D.config.github_branch || 'main' }) });
+    if (r.status !== 204) { out.textContent = `触发失败（HTTP ${r.status}），检查仓库名和令牌权限。`; return; }
+    let run = null;
+    while (Date.now() - started < 8 * 60 * 1000) {
+      await sleep(run ? 8000 : 4000);
+      const res = await api(`workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=5`);
+      if (!res.ok) { out.textContent = `查询运行状态失败（HTTP ${res.status}）。稍后手动刷新本页。`; return; }
+      const runs = (await res.json()).workflow_runs || [];
+      run = runs.find(x => Date.parse(x.created_at) >= started - 60000) || null;
+      if (!run) { out.textContent = `已触发，等待开始…（${elapsed()}）`; continue; }
+      if (run.status !== 'completed') { out.textContent = `云端正在抓分…（${elapsed()}）`; continue; }
+      if (run.conclusion === 'success') {
+        out.textContent = '抓完了，正在刷新…';
+        await sleep(5000);  // 给页面发布留一点时间
+        location.replace(location.pathname + '?t=' + Date.now());
+      } else {
+        out.innerHTML = `云端运行失败。<a href="${esc(run.html_url)}" target="_blank" rel="noopener">查看日志</a>`;
+      }
+      return;
+    }
+    out.textContent = '等了 8 分钟还没跑完，稍后手动刷新本页。';
+  } catch (e) {
+    out.textContent = '出错了：' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderGame() {
+  const g = D.games[current], lr = g.level_range, d = g.delta;
+  const gap = Math.max(0, g.target - g.total);
+  let html = `<div class="tiles">
+    <div class="tile"><div class="k">${LABEL[current]} Skill</div><div class="v">${f2(g.total)}</div><div class="s">${d.total ? `<span class="up">${signed(d.total)}</span> 较上次` : 'HOT ' + f2(g.hot_total) + ' · 旧曲 ' + f2(g.other_total)}</div></div>
+    <div class="tile"><div class="k">目标</div><div class="v">${Math.round(g.target)}</div><div class="s">还差 ${f2(gap)}</div></div>
+    <div class="tile"><div class="k">每首平均要到</div><div class="v">${f2(g.per_song_target)}</div><div class="s">现在平均 ${f2(g.total / 50)}</div></div>
+    <div class="tile"><div class="k">该打的难度</div><div class="v">${lr.low.toFixed(1)}~${lr.high.toFixed(1)}</div><div class="s">打稳区在 ${f2(lr.true)} 附近</div></div>
+  </div>`;
+  if (!g.total_matches) html += `<div class="banner">按技能表算出的总分是 ${f2(g.computed_total)}，和资料页显示的 ${f2(g.total)} 不一致，可能有谱面没解析到。</div>`;
+  if (D.coach && D.coach[current]) html += `<h2>教练点评</h2><div class="card coach">${esc(D.coach[current])}</div>`;
+
+  html += `<h2>本周课题曲<small>每首连打 2~4 次，打完这几首就收工</small></h2>`;
+  html += g.focus.length ? g.focus.map(focusCard).join('') : '<div class="empty">没有合适的候选（对比数据不足）。</div>';
+  html += `<ul class="rules"><li>先看谱面视频慢放、空挥到不犹豫，再上机。</li><li>一周没进展就自动换曲，约一个月后再回来。</li><li>课题曲之外，留时间打新曲和喜欢的曲。</li></ul>`;
+
+  html += `<h2>最近一次游玩</h2>${sessionBlock(g)}`;
+  html += `<h2>成绩变化<small>对比上一次抓取</small></h2>${changesBlock(g)}`;
+
+  html += `<h2>比同段平均低的曲<small>对比 ${g.ref.scope}~${g.ref.scope + 249} 分段 ${g.ref.players} 人</small></h2>`;
+  html += table(['谱面', '我', '平均', '差', '要打到'], g.below_avg.map(r => [song(r), f2(r.my_skill), f2(r.avg_skill), f2(r.gap), pct(r.need_ach)]));
+
+  html += `<h2>大家收录而我没有的曲</h2><div style="margin-bottom:8px"><button class="ghost" id="rangeBtn"></button></div><div id="missing"></div>`;
+
+  html += `<h2>磨精度就能涨分</h2>`;
+  html += table(['谱面', '现在', '目标', '涨分'], g.polish.map(r => [song(r), pct(r.my_ach), pct(r.target_ach), '+' + f2(r.gain)]));
+
+  html += `<h2>计算器</h2>${toolsBlock(g)}`;
+  html += `<h2>Skill 变化</h2>${historyChart(current)}`;
+
+  const listTable = rows => `<div class="ranked">${table(['#', '谱面', '达成率', 'skill'], rows.map((r, i) => [i + 1, song(r), pct(r.achievement), f2(r.skill)]))}</div>`;
+  html += `<h2>技能表</h2><details><summary>HOT（${g.hot.length} 首 · ${f2(g.hot_total)}）</summary>${listTable(g.hot)}</details>
+    <details><summary>旧曲（${g.other.length} 首 · ${f2(g.other_total)}）</summary>${listTable(g.other)}</details>`;
+
+  document.getElementById('app').innerHTML = html;
+  let onlyRange = store.get('onlyRange') !== '0';
+  const drawMissing = () => {
+    const rows = g.not_in_list.filter(r => !onlyRange || r.in_range);
+    document.getElementById('rangeBtn').textContent = onlyRange ? '当前：只看难度合适的（点击看全部）' : '当前：全部（点击只看难度合适的）';
+    document.getElementById('missing').innerHTML = table(['谱面', '栏', '收录率', '平均', '进表要', '可涨'], rows.map(r => [song(r), r.pool === 'hot' ? 'HOT' : '旧曲', rate(r.rate), f2(r.avg_skill), r.need_enter == null ? '通关' : pct(r.need_enter), '+' + f2(r.gain)]));
+  };
+  document.getElementById('rangeBtn').onclick = () => { onlyRange = !onlyRange; store.set('onlyRange', onlyRange ? '1' : '0'); drawMissing(); };
+  drawMissing();
+  bindTools(g); bindChart();
+}
+
+renderMeta(); renderTabs(); renderGame(); renderSettings();
+document.getElementById('fetchBtn').onclick = startFetch;
+</script>
+</body>
+</html>

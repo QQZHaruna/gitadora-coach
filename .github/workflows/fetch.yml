@@ -1,0 +1,67 @@
+name: gitadora-fetch
+
+# 只在手动触发时运行：看板上的「抓分」按钮，或者 GitHub 网页 / App 里点 Run workflow。
+# 想改回每天自动跑，在 on: 下面加
+#   schedule:
+#     - cron: "30 22 * * *"   # UTC 22:30 = 日本时间 07:30
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write    # 把 data/ 里的快照和课题曲状态提交回仓库
+  pages: write       # 发布看板
+  id-token: write
+
+concurrency:
+  group: gitadora
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: 看板地址
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: 抓分、分析、推送
+        env:
+          EAGATE_COOKIE: ${{ secrets.EAGATE_COOKIE }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          WXPUSHER_SPT: ${{ secrets.WXPUSHER_SPT }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          DASHBOARD_URL: ${{ steps.pages.outputs.base_url }}/
+        run: python -m gitadora_coach run
+
+      - name: 保存数据
+        run: |
+          git config user.name "gitadora-bot"
+          git config user.email "gitadora-bot@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: $(date -u +%F)"
+          git push
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

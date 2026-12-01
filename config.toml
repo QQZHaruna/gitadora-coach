@@ -1,0 +1,22 @@
+# GITADORA 练习助手的设置。这里只放不敏感的内容；
+# 登录 cookie、推送密钥、DeepSeek key 一律放在 .env（本机）或云端的 Secrets 里。
+
+version = "galaxywave_delta"      # e-amusement 网址里的版本名，换代后改这里
+game_types = ["dm"]               # 要抓的机种；吉他也要分析就改成 ["dm", "gf"]
+
+[target]
+# 目标总 skill。0 = 自动取下一个 250 分档（例如现在 6337 就是 6500）
+dm = 0
+gf = 0
+
+[plan]
+focus_count = 4       # 同时练几首课题曲（文章建议 2~4 首）
+rotate_days = 7       # 一首最多练几天，到期没达成就换曲
+cooldown_days = 30    # 换下去的曲子多少天后才会再被选中
+
+[time]
+utc_offset_hours = 9  # 日本时间
+day_start_hour = 5    # 凌晨 5 点前的游玩算前一天
+
+[site]
+dashboard_url = ""    # 看板网址，填了以后推送可以点开直达（云端会自动填）
