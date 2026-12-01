@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import time
 from pathlib import Path
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -21,6 +22,10 @@ USER_AGENT = (
 )
 REQUEST_GAP_SECONDS = 2.0
 MAX_HISTORY_PAGES = 8  # 网站目前只保留最近 20 次（4 页），留点余量
+CATEGORY_COUNT = 37  # 曲別成績按曲名分的类别数：数字・記号、A~Z、あ行~わ行
+FULL_SYNC_GAP_SECONDS = 4.0  # 全量同步时每个详情页之间的间隔
+FULL_SYNC_REST_EVERY = 50  # 每抓这么多个详情页，额外歇一会儿
+FULL_SYNC_REST_SECONDS = 20.0
 
 _FLOAT = re.compile(r"\d+(?:\.\d+)?")
 _INT = re.compile(r"\d+")
@@ -233,3 +238,123 @@ def fetch_snapshot(
         "games": games,
         "plays": plays,
     }
+
+
+# ---------- 全量分表（曲別成績） ----------
+
+
+def parse_music_list(soup: BeautifulSoup) -> list[dict] | None:
+    """曲別成績的一个类别页：每首歌的名字、详情页链接、各难度的评级图标。找不到表格时返回 None。"""
+    table = soup.select_one("table.music_table_tb")
+    if table is None:
+        return None
+    songs = []
+    for tr in table.select("tbody tr"):
+        link = tr.select_one("a.text_link")
+        if link is None:
+            continue
+        ranks = []
+        for td in tr.select("td.score_data_rank"):
+            rank = None
+            for cls in td.get("class", []):
+                if cls.startswith("icon") and cls[4:] not in ("", "-"):
+                    rank = cls[4:]
+            ranks.append(rank)
+        songs.append({"name": link.get_text().strip(), "href": link.get("href", ""), "ranks": ranks})
+    return songs
+
+
+def parse_music_detail(soup: BeautifulSoup, default_part: str) -> list[dict]:
+    """一首歌的详情页：每个难度一张表，含难度值、游玩次数、达成率等。没打过的难度达成率为 None。"""
+    labels = {
+        "プレー回数": "play_count", "クリア回数": "clear_count", "達成率": "achievement",
+        "ハイスコア": "score", "MAX COMBO": "max_combo",
+    }
+    charts = []
+    for table in soup.select("table.music_detail"):
+        head = table.select_one("thead th")
+        diff_m = _DIFF.search(" ".join(head.get("class", []))) if head else None
+        if not diff_m:
+            continue
+        # GF 的页面里吉他和贝斯各有一组表，靠表格前面的 md_part_* 区分（DM 没有后缀）
+        part = default_part
+        marker = table.find_previous(class_=re.compile(r"^md_part_"))
+        if marker is not None:
+            suffix = next((c[8:] for c in marker.get("class", []) if c.startswith("md_part_")), "")
+            if suffix[:1].upper() in ("G", "B", "D"):
+                part = suffix[:1].upper()
+        chart = {"part": part, "diff": diff_m.group(1), "level": _num(head.get_text()), "rank": None, "clear": ""}
+        for tr in table.select("tbody tr"):
+            cells = tr.find_all("td")
+            if len(cells) < 2:
+                continue
+            label = cells[0].get_text(strip=True)
+            if label == "最高ランク":
+                for cell in cells[1:]:
+                    classes = cell.get("class", [])
+                    extra = [c for c in classes if c not in ("r", "score_data_rank", "score_data_clear", "none")]
+                    if "score_data_rank" in classes and extra:
+                        chart["rank"] = extra[0]
+                    elif "score_data_clear" in classes and extra:
+                        chart["clear"] = extra[0]
+            elif label in labels:
+                text = cells[1].get_text(strip=True)
+                if labels[label] == "achievement":
+                    chart["achievement"] = _num(text)
+                else:
+                    m = _INT.search(text)
+                    chart[labels[label]] = int(m.group()) if m else 0
+        chart.setdefault("achievement", None)
+        charts.append(chart)
+    return charts
+
+
+def fetch_full_scores(
+    cookie_header: str,
+    version: str,
+    gtype: str,
+    on_song,
+    skip_names: frozenset[str] = frozenset(),
+    limit: int | None = None,
+    log=print,
+) -> dict:
+    """全量同步：先扫 37 个类别页，再逐个打开「有评级图标」的歌的详情页。
+
+    每抓完一首就调用 on_song(歌名, 谱面列表)，由调用方落盘，所以中途出错也不会白抓。
+    遇到任何异常（HTTP 错误、页面不对）立刻停下并抛出，不重试。
+    """
+    if not cookie_header.strip():
+        raise SessionExpired("没有配置 EAGATE_COOKIE")
+    session = make_session(cookie_header)
+    base = BASE.format(version=version)
+    default_part = {"dm": "D", "gf": "G"}[gtype]
+
+    _, soup = _get(session, base + "profile.html", None, "")
+    if not parse_profile(soup)["player_name"]:
+        raise SessionExpired("资料页里读不到玩家名：登录已失效，或页面改版了")
+
+    songs = []
+    for cat in range(CATEGORY_COUNT):
+        time.sleep(REQUEST_GAP_SECONDS)
+        url, soup = _get(session, f"{base}music.html?gtype={gtype}&cat={cat}", None, "")
+        page = parse_music_list(soup)
+        if page is None:
+            raise PageStructureError(f"曲別成績页里找不到曲目表（{url}）")
+        songs.extend(page)
+    played = [s for s in songs if any(s["ranks"])]
+    todo = [s for s in played if s["name"] not in skip_names]
+    if limit is not None:
+        todo = todo[:limit]
+    log(f"[full] 共 {len(songs)} 首，有成绩的 {len(played)} 首，本次要抓 {len(todo)} 首")
+
+    for i, song in enumerate(todo):
+        time.sleep(FULL_SYNC_GAP_SECONDS)
+        if i and i % FULL_SYNC_REST_EVERY == 0:
+            log(f"[full] 已抓 {i}/{len(todo)}，歇 {FULL_SYNC_REST_SECONDS:.0f} 秒")
+            time.sleep(FULL_SYNC_REST_SECONDS)
+        url, soup = _get(session, urljoin(base, song["href"]), None, "")
+        charts = parse_music_detail(soup, default_part)
+        if not charts:
+            raise PageStructureError(f"详情页里找不到成绩表：登录中途失效，或页面改版了（{song['name']}）")
+        on_song(song["name"], charts)
+    return {"listed": len(songs), "played": len(played), "fetched": len(todo), "complete": limit is None}

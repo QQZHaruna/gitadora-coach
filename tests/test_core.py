@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gitadora_coach import analyze, eagate, gsv  # noqa: E402
+from gitadora_coach import analyze, eagate, gsv, scores  # noqa: E402
 
 SKILL_HTML = """
 <table class="skill_table_tb">
@@ -204,6 +204,86 @@ class Plan(unittest.TestCase):
         self.assertEqual(state["focus"], [])  # 两首都在冷却，C 难度超出区间，不硬塞
         state, _ = self.plan(state, "2027-01-08")
         self.assertEqual({f["name"] for f in state["focus"]}, {"A", "B"})
+
+
+LIST_HTML = """
+<table class="music_table_tb common_tb"><thead><tr><th class="music_name">曲名</th><th class="music_bsc">BASIC</th>
+ <th class="music_adv">ADVANCE</th><th class="music_ext">EXTREME</th><th class="music_mas">MASTER</th></tr></thead>
+ <tbody>
+  <tr><td class="music_cell"><div class="title_box"><a class="text_link" href="music_detail.html?gtype=dm&sid=2&index=0&cat=0&page=1">0時20分のRoulette</a></div></td>
+      <td class=" score_data_rank icon-"></td><td class=" score_data_rank icon-"></td>
+      <td class=" score_data_rank icon-"></td><td class=" score_data_rank icon-"></td></tr>
+  <tr><td class="music_cell zebra_black"><div class="title_box"><a class="text_link" href="music_detail.html?gtype=dm&sid=2&index=4&cat=0&page=1">XIII</a></div></td>
+      <td class="zebra_black score_data_rank icon-"></td><td class="zebra_black score_data_rank iconS"></td>
+      <td class="zebra_black score_data_rank iconA"></td><td class="zebra_black score_data_rank icon-"></td></tr>
+ </tbody></table>"""
+
+DETAIL_HTML = """
+<div class="live_title">XIII</div>
+<div class="md_part_"></div>
+<table class="md music_detail"><thead><tr><th class="diff_BASIC"><div class="diff_BASIC"><div class="diff_area">2.70</div></div></th></tr></thead>
+ <tbody><tr><td class="idx_tb h l">プレー回数</td><td class="r">0 回</td></tr>
+  <tr><td class="idx_tb h l">クリア回数</td><td class="r">0 回</td></tr>
+  <tr><td class="idx_tb h l">最高ランク</td><td class="r score_data_clear "></td><td class="r score_data_rank none"></td></tr>
+  <tr><td class="idx_tb h l">達成率</td><td class="r">-</td></tr>
+  <tr><td class="idx_tb h l">ハイスコア</td><td class="r">0</td></tr>
+  <tr><td class="idx_tb h l">MAX COMBO</td><td class="r">0</td></tr></tbody></table>
+<div class="md_part_"></div>
+<table class="md music_detail"><thead><tr><th class="diff_EXTREME"><div class="diff_EXTREME"><div class="diff_area">7.30</div></div></th></tr></thead>
+ <tbody><tr><td class="idx_tb h l">プレー回数</td><td class="r">1 回</td></tr>
+  <tr><td class="idx_tb h l">クリア回数</td><td class="r">1 回</td></tr>
+  <tr><td class="idx_tb h l">最高ランク</td><td class="r score_data_clear "></td><td class="r score_data_rank A"></td></tr>
+  <tr><td class="idx_tb h l">達成率</td><td class="r">76.76%</td></tr>
+  <tr><td class="idx_tb h l">ハイスコア</td><td class="r">707440</td></tr>
+  <tr><td class="idx_tb h l">MAX COMBO</td><td class="r">137</td></tr></tbody></table>"""
+
+
+class FullTable(unittest.TestCase):
+    def test_music_list(self):
+        songs = eagate.parse_music_list(soup(LIST_HTML))
+        self.assertEqual([s["name"] for s in songs], ["0時20分のRoulette", "XIII"])
+        self.assertEqual(songs[0]["ranks"], [None, None, None, None])
+        self.assertEqual(songs[1]["ranks"], [None, "S", "A", None])
+        self.assertIn("index=4", songs[1]["href"])
+        self.assertIsNone(eagate.parse_music_list(soup("<p>error</p>")))
+
+    def test_music_detail(self):
+        charts = eagate.parse_music_detail(soup(DETAIL_HTML), "D")
+        self.assertEqual([(c["diff"], c["level"], c["achievement"], c["play_count"], c["rank"]) for c in charts],
+                         [("BAS", 2.7, None, 0, None), ("EXT", 7.3, 76.76, 1, "A")])
+        self.assertEqual((charts[1]["score"], charts[1]["max_combo"], charts[1]["part"]), (707440, 137, "D"))
+
+    def test_detail_then_plays_update_the_table(self):
+        g = scores.game({}, "dm")
+        scores.apply_detail(g, "XIII", eagate.parse_music_detail(soup(DETAIL_HTML), "D"), "2026-12-01 19:30")
+        self.assertEqual(list(g["charts"]), ["XIII|D|EXT"])  # 没打过的 BASIC 不入表
+        chart = g["charts"]["XIII|D|EXT"]
+        self.assertEqual((chart["achievement"], chart["skill"], chart["play_count"]), (76.76, 112.06, 1))
+
+        old = {"at": "2026-12-01 16:00", "name": "XIII", "part": "D", "diff": "EXT", "level": 7.3, "achievement": 70.0, "skill": 102.2}
+        better = {"at": "2026-12-05 20:00", "name": "XIII", "part": "D", "diff": "EXT", "level": 7.3, "achievement": 80.0, "skill": 116.8}
+        worse = {"at": "2026-12-05 20:05", "name": "XIII", "part": "D", "diff": "EXT", "level": 7.3, "achievement": 60.0, "skill": 87.6}
+        scores.apply_plays(g, [old, better, worse])
+        scores.apply_plays(g, [old, better, worse])  # 同一批记录再吃一遍，次数不能重复加
+        self.assertEqual((chart["achievement"], chart["skill"], chart["play_count"]), (80.0, 116.8, 3))
+        self.assertEqual(chart["last_played"], "2026-12-05 20:05")
+
+    def test_skill_table_fills_missing_charts(self):
+        g = scores.game({}, "dm")
+        scores.apply_skill_table(g, [{"name": "A", "part": "D", "diff": "EXT", "level": 7.0, "achievement": 90.0, "skill": 126.0}])
+        self.assertEqual(g["charts"]["A|D|EXT"]["skill"], 126.0)
+        self.assertEqual(scores.summary(g)["charts"], 1)
+
+    def test_near_entry_ranks_by_gain_and_skips_listed_songs(self):
+        charts = {
+            "N|D|EXT": {"name": "N", "part": "D", "diff": "EXT", "level": 7.5, "achievement": 78.0, "skill": 117.0, "play_count": 2},
+            "N|D|ADV": {"name": "N", "part": "D", "diff": "ADV", "level": 5.0, "achievement": 95.0, "skill": 95.0, "play_count": 1},
+            "Far|D|EXT": {"name": "Far", "part": "D", "diff": "EXT", "level": 5.0, "achievement": 80.0, "skill": 80.0, "play_count": 1},
+            "Mine|D|EXT": {"name": "Mine", "part": "D", "diff": "EXT", "level": 8.0, "achievement": 79.0, "skill": 126.4, "play_count": 9},
+        }
+        near = analyze.near_entry_candidates(charts, {"Mine"}, {"N": "hot"}, {"hot": 118.0, "other": 120.0})
+        self.assertEqual([(n["name"], n["diff"], n["pool"], n["need_enter"], n["potential"]) for n in near],
+                         [("N", "EXT", "hot", 78.68, 3.5)])
 
 
 if __name__ == "__main__":

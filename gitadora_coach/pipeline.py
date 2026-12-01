@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 
-from . import analyze, eagate, gsv, llm, notify, report, store
+import requests
+
+from . import analyze, eagate, gsv, llm, notify, report, scores, store
 from .config import GSV_TYPE, Config
 
 MIN_REF_PLAYERS = 15
@@ -51,6 +54,7 @@ def build_result(cfg: Config, snapshot: dict, today: str, stale: str = "", use_l
     previous = store.latest_snapshot(data_dir, before=today)
     prev_snap = previous[1] if previous else None
     plan = store.load_json(data_dir / "plan.json", {}) or {}
+    all_scores = scores.load(data_dir)
 
     games, totals = {}, {}
     for gtype in cfg.game_types:
@@ -61,6 +65,10 @@ def build_result(cfg: Config, snapshot: dict, today: str, stale: str = "", use_l
         total = _game_total(snapshot, gtype)
         target = analyze.resolve_target(total, cfg.targets.get(gtype, 0))
         ref = _reference(cfg, gtype, total, target, today)
+        # 用这次抓到的技能表和游玩记录增量更新全量分表
+        game_scores = scores.game(all_scores, gtype)
+        scores.apply_skill_table(game_scores, game.get("hot", []) + game.get("other", []))
+        scores.apply_plays(game_scores, plays.get(gtype, []))
         result, plan[gtype] = analyze.analyze_game(
             gtype=gtype,
             game=game,
@@ -72,6 +80,8 @@ def build_result(cfg: Config, snapshot: dict, today: str, stale: str = "", use_l
             official=official,
             cfg=cfg,
             today=today,
+            score_charts=game_scores["charts"],
+            score_info=scores.summary(game_scores),
         )
         result["delta"]["since"] = previous[0] if previous else None
         games[gtype] = result
@@ -93,6 +103,7 @@ def build_result(cfg: Config, snapshot: dict, today: str, stale: str = "", use_l
     else:
         history = store.load_json(data_dir / "history.json", []) or []
     store.save_json(data_dir / "plan.json", plan)
+    scores.save(data_dir, all_scores)
 
     coach = {}
     if use_llm:
@@ -167,4 +178,46 @@ def run(cfg: Config, push: bool = True, use_llm: bool = True, save_raw: bool = F
             print(f"已推送：{', '.join(sent)}")
     else:
         print(f"\n{title}\n{body}")
+    return 0
+
+
+def full_sync(cfg: Config, limit: int | None = None, force: bool = False) -> int:
+    """全量同步：把每首打过的歌的详情页抓一遍，写进 data/scores.json。
+
+    每 20 首落盘一次；中途出错就保存进度并停下。3 天内同步过的歌会跳过，所以中断后重跑能接着抓。
+    """
+    today = cfg.now().strftime("%Y-%m-%d")
+    all_scores = scores.load(cfg.data_dir)
+    for gtype in cfg.game_types:
+        game_scores = scores.game(all_scores, gtype)
+        fresh = set()
+        if not force:
+            fresh = {
+                name for name, synced in game_scores["songs"].items()
+                if (date.fromisoformat(today) - date.fromisoformat(synced)).days <= 3
+            }
+        done = 0
+
+        def on_song(name: str, charts: list[dict]) -> None:
+            nonlocal done
+            scores.apply_detail(game_scores, name, charts, cfg.now().strftime("%Y-%m-%d %H:%M"))
+            done += 1
+            if done % 20 == 0:
+                scores.save(cfg.data_dir, all_scores)
+
+        try:
+            info = eagate.fetch_full_scores(
+                os.environ.get("EAGATE_COOKIE", ""), cfg.version, gtype, on_song, frozenset(fresh), limit
+            )
+        except (eagate.SessionExpired, eagate.PageStructureError, requests.RequestException) as exc:
+            scores.save(cfg.data_dir, all_scores)
+            print(f"[full] {gtype} 中断：{exc}")
+            print(f"[full] 已保存这次抓到的 {done} 首。3 天内重新运行会从没抓的地方继续。")
+            return 2
+        game_scores["listed"] = info["listed"]
+        if info["complete"]:
+            game_scores["full_synced_at"] = cfg.now().strftime("%Y-%m-%d %H:%M")
+        scores.save(cfg.data_dir, all_scores)
+        summary = scores.summary(game_scores)
+        print(f"[full] {gtype} 完成：这次抓了 {done} 首，分表里共 {summary['songs']} 首 {summary['charts']} 张谱面有成绩")
     return 0

@@ -70,8 +70,13 @@ def _slim(r: dict) -> dict:
 # ---------- 各部分分析 ----------
 
 
-def compare_with_reference(hot: list[dict], other: list[dict], ref: dict, floors: dict, level_high: float) -> tuple:
-    """和同分段玩家对比，得到「低于平均」和「未收录」两张表。"""
+def compare_with_reference(
+    hot: list[dict], other: list[dict], ref: dict, floors: dict, level_high: float, score_charts: dict | None = None
+) -> tuple:
+    """和同分段玩家对比，得到「低于平均」和「未收录」两张表。
+
+    score_charts 是全量分表（可以没有）：有的话，未收录的曲子会带上你现在的达成率和游玩次数。
+    """
     players = ref.get("players") or 0
     if players <= 0:
         return [], []
@@ -120,10 +125,14 @@ def compare_with_reference(hot: list[dict], other: list[dict], ref: dict, floors
             gain = round(r["avg_skill"] - floors[pool], 2)
             if gain <= 0:
                 continue
+            mine = (score_charts or {}).get(chart_key(r)) or {}
             missing.append(
                 {
                     **_slim(r),
                     "pool": pool,
+                    "my_ach": mine.get("achievement"),
+                    "my_skill": mine.get("skill"),
+                    "play_count": mine.get("play_count", 0),
                     "avg_skill": r["avg_skill"],
                     "rate": round(r["count"] / players, 3),
                     "gain": gain,
@@ -135,6 +144,41 @@ def compare_with_reference(hot: list[dict], other: list[dict], ref: dict, floors
             )
     missing.sort(key=lambda x: (not x["in_range"], -x["rate"]))
     return below, missing
+
+
+def near_entry_candidates(
+    score_charts: dict, my_names: set[str], pool_of: dict[str, str], floors: dict, bump: float = 3.0
+) -> list[dict]:
+    """全量分表里还没进技能表、但达成率再涨 bump 个点就能加分的谱面，按能加的分从高到低排。
+
+    一首歌属于 HOT 还是旧曲，靠同分段玩家的统计来判断；统计里没出现过的歌按旧曲算（pool_known=False）。
+    """
+    best: dict[str, dict] = {}
+    for c in score_charts.values():
+        if c.get("achievement") is None or not c.get("level") or c["name"] in my_names:
+            continue
+        pool = pool_of.get(c["name"], "other")
+        floor = floors[pool]
+        if c.get("skill") and c["skill"] > floor > 0:
+            continue  # 已经高于第 25 名却不在表里：多半是栏位猜错了，不拿来误导
+        potential = round(calc_skill(c["level"], min(100.0, c["achievement"] + bump)) - floor, 2)
+        if potential <= 0:
+            continue
+        need = need_achievement(c["level"], floor + 0.01) if floor > 0 else None
+        item = {
+            **_slim(c),
+            "pool": pool,
+            "pool_known": c["name"] in pool_of,
+            "my_ach": c["achievement"],
+            "my_skill": c.get("skill"),
+            "play_count": c.get("play_count", 0),
+            "need_enter": need,
+            "enter_delta": round(need - c["achievement"], 2) if need is not None else 0.0,
+            "potential": potential,
+        }
+        if c["name"] not in best or potential > best[c["name"]]["potential"]:
+            best[c["name"]] = item
+    return sorted(best.values(), key=lambda x: -x["potential"])
 
 
 def polish_candidates(hot: list[dict], other: list[dict], true_level: float) -> list[dict]:
@@ -244,6 +288,7 @@ def update_plan(
     focus_count: int,
     rotate_days: int,
     cooldown_days: int,
+    near: list[dict] | None = None,
 ) -> tuple[dict, list[dict]]:
     """维护课题曲：达成的、练满一周的移出并进入冷却，再从候选里补满。
 
@@ -290,7 +335,7 @@ def update_plan(
     # 候选队列。低于平均：先挑离平均最近的（最快能做到的改进）；未收录：先挑收录率最高、难度在区间内的。
     queue_below = sorted((c for c in below if c["gap"] >= 1.0), key=lambda c: c["ach_delta"])
     queue_missing = [c for c in missing if c["in_range"]]
-    queues = {"below_avg": queue_below, "not_in_list": queue_missing, "polish": polish}
+    queues = {"below_avg": queue_below, "not_in_list": queue_missing, "near_entry": list(near or []), "polish": polish}
 
     def taken_names() -> set[str]:
         return {i["name"] for i in focus}
@@ -317,6 +362,11 @@ def update_plan(
             else:
                 item.update(target_skill=calc_skill(c["level"], c["need_enter"]), target_ach=c["need_enter"])
             item.update(avg_skill=c["avg_skill"], rate=c["rate"], avg_ach=c["need_avg"])
+        elif kind == "near_entry":
+            if c["need_enter"] is None:
+                item.update(target_skill=0.01, target_ach=None)
+            else:
+                item.update(target_skill=calc_skill(c["level"], c["need_enter"]), target_ach=c["need_enter"])
         else:
             item.update(target_skill=c["target_skill"], target_ach=c["target_ach"])
         return item
@@ -332,8 +382,8 @@ def update_plan(
 
     while len(focus) < focus_count:
         counts = {k: sum(1 for i in focus if i["kind"] == k) for k in queues}
-        # 两类课题曲尽量各占一半，哪类少先补哪类；都没有候选了再用「磨精度」补位
-        order = sorted(("below_avg", "not_in_list"), key=lambda k: counts[k]) + ["polish"]
+        # 两类课题曲尽量各占一半，哪类少先补哪类；都没有候选了再用「差一点进表」和「磨精度」补位
+        order = sorted(("below_avg", "not_in_list"), key=lambda k: counts[k]) + ["near_entry", "polish"]
         if not any(pick(kind) for kind in order):
             break
 
@@ -356,8 +406,11 @@ def analyze_game(
     official: dict,
     cfg,
     today: str,
+    score_charts: dict | None = None,
+    score_info: dict | None = None,
 ) -> tuple[dict, dict]:
-    """分析一个机种，返回 (分析结果, 新的课题曲状态)。"""
+    """分析一个机种，返回 (分析结果, 新的课题曲状态)。score_charts 是全量分表里这个机种的谱面（可以为空）。"""
+    score_charts = score_charts or {}
     hot = sorted(game.get("hot", []), key=lambda r: -r["skill"])
     other = sorted(game.get("other", []), key=lambda r: -r["skill"])
     hot_total = round(sum(r["skill"] for r in hot), 2)
@@ -378,11 +431,16 @@ def analyze_game(
         "true": round(total / 1000, 2),
     }
 
-    below, missing = compare_with_reference(hot, other, ref, floors, level_range["high"])
+    below, missing = compare_with_reference(hot, other, ref, floors, level_range["high"], score_charts)
     polish = polish_candidates(hot, other, level_range["true"])
-    my_index = {chart_key(r): r for r in hot + other}
+    my_names = {r["name"] for r in hot + other}
+    pool_of = {r["name"]: pool for pool in ("other", "hot") for r in ref.get(pool, [])}
+    near = near_entry_candidates(score_charts, my_names, pool_of, floors)
+    # 课题曲的当前成绩：技能表里的以技能表为准，不在技能表里的看全量分表
+    my_index = {k: c for k, c in score_charts.items() if c.get("achievement") is not None and c.get("skill") is not None}
+    my_index.update({chart_key(r): r for r in hot + other})
     new_plan, _ = update_plan(
-        plan_state, today, my_index, below, missing, polish, cfg.focus_count, cfg.rotate_days, cfg.cooldown_days
+        plan_state, today, my_index, below, missing, polish, cfg.focus_count, cfg.rotate_days, cfg.cooldown_days, near
     )
     # 同一天重复运行时，早先那次产生的「达成 / 轮换」也要继续显示，所以从日志里按日期取
     events = [e for e in new_plan["log"] if e["date"] == today]
@@ -442,6 +500,8 @@ def analyze_game(
         "events": events,
         "below_avg": below[:12],
         "not_in_list": missing[:20],
+        "near_entry": near[:15],
+        "scores": score_info or {"full_synced_at": None, "charts": 0, "songs": 0, "listed": 0},
         "polish": polish[:8],
         "plays": play_info,
         "hot": hot,

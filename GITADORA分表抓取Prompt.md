@@ -1,7 +1,8 @@
 # GITADORA 分表抓取 Prompt（给 Muse 用）
 
-> 用途:**一次性**把全部成绩抓成完整分表。每天的自动抓分、练习曲推送由同目录下的
-> `gitadora_coach` 程序负责(它只抓 skill 对象曲,很轻),不需要每天跑这份 Prompt。
+> 用途:让 AI 助手通过浏览器把全部成绩抓成一张完整分表 CSV。
+> 同目录下的 `gitadora_coach` 程序已经能做同样的事(`sync-full` 全量同步,结果在 `data/scores.json`),
+> 平时用程序即可;这份 Prompt 留作备用,比如想要 CSV 格式、或程序抓取失效的时候。
 
 把下面整段贴给 Muse 即可（需要能在浏览器里登录自己的 e-amusement 账号）。
 

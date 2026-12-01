@@ -5,7 +5,13 @@ name: gitadora-fetch
 #   schedule:
 #     - cron: "30 22 * * *"   # UTC 22:30 = 日本时间 07:30
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "quick = 平时的抓分；full = 全量同步所有打过的曲子（约 35 分钟）"
+        type: choice
+        options: [quick, full]
+        default: quick
 
 permissions:
   contents: write    # 把 data/ 里的快照和课题曲状态提交回仓库
@@ -19,7 +25,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -36,6 +42,14 @@ jobs:
       - name: 看板地址
         id: pages
         uses: actions/configure-pages@v5
+
+      - name: 全量同步
+        if: ${{ inputs.mode == 'full' }}
+        env:
+          EAGATE_COOKIE: ${{ secrets.EAGATE_COOKIE }}
+        # 中途失败也继续往下走：已抓到的部分会保存，后面的抓分和发布照常进行
+        continue-on-error: true
+        run: python -u -m gitadora_coach sync-full
 
       - name: 抓分、分析、推送
         env:

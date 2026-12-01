@@ -35,6 +35,10 @@ def cmd_check(args, cfg) -> int:
     return 0
 
 
+def cmd_sync_full(args, cfg) -> int:
+    return pipeline.full_sync(cfg, limit=args.limit, force=args.force)
+
+
 def cmd_set_cookie(args, cfg) -> int:
     from .login import prompt_and_save
 
@@ -79,6 +83,11 @@ def main() -> int:
     p.add_argument("--no-llm", action="store_true", help="不调用 DeepSeek 生成点评")
     p.add_argument("--save-raw", action="store_true", help="把抓到的原始 HTML 存到 data/raw（调试用）")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("sync-full", help="全量同步所有打过的曲子（约半小时，大约每月一次）")
+    p.add_argument("--limit", type=int, default=None, help="只抓前 N 首（调试用）")
+    p.add_argument("--force", action="store_true", help="3 天内同步过的歌也重新抓")
+    p.set_defaults(func=cmd_sync_full)
 
     p = sub.add_parser("check", help="验证登录 cookie 是否有效")
     p.set_defaults(func=cmd_check)

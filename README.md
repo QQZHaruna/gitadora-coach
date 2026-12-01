@@ -6,8 +6,11 @@
 ## 它做什么
 
 1. **抓分**：资料页、skill 对象曲（HOT 25 + 旧曲 25）、最近 20 次游玩记录。一次运行约 8 个请求，间隔 2 秒，
-   不会去翻全部曲目。skill 对象曲每次都从官方页面重新读，并和资料页的总分核对，所以不需要定期全量重抓。
+   skill 对象曲每次都从官方页面重新读，并和资料页的总分核对。
    网站只保留最近 20 次游玩；一次打超过 20 首时，中途点一次「抓分」可以把前面的也记下来。
+   **全量分表**（`data/scores.json`）：每张打过的谱面一条记录。平时靠技能表和游玩记录增量更新；
+   「全量同步」把所有打过的曲子的详情页重抓一遍来校正（37 个列表页 + 每首一个详情页，
+   每页间隔 4 秒，约 35 分钟），首次用和之后大约每月跑一次。
 2. **对比**：从 gsv.fun 取「目标分段」玩家的稼ぎ曲统计，找出你比平均低的曲、大家收录而你没有的曲。
 3. **排课题曲**：同时 4 首，两类各半；达成就换下，练满 7 天没达成也换下，30 天后才会再被选中。
 4. **看板**：`site/index.html`，手机优先。包含课题曲、最近一次游玩、成绩变化、候选曲、计算器、skill 曲线。
@@ -40,6 +43,7 @@ python -m gitadora_coach run --no-push
 | `set-cookie` | 把浏览器里的登录 cookie 存进 `.env` |
 | `check` | 只验证 cookie 是否有效，不写文件 |
 | `run` | 抓取 → 分析 → 生成看板 → 推送（`--no-push` `--no-llm` `--save-raw`） |
+| `sync-full` | 全量同步所有打过的曲子（`--limit N` 只抓前 N 首，`--force` 不跳过 3 天内抓过的） |
 | `import 文件.json` | 用现成的快照代替抓取 |
 | `demo --player-id N` | 不登录，用 gsv.fun 上的公开技能表演示 |
 | `push-test` | 发一条测试推送 |
@@ -54,7 +58,8 @@ python -m gitadora_coach run --no-push
 ## 云端部署（GitHub Actions + GitHub Pages）
 
 工作流在 `.github/workflows/fetch.yml`：**只在手动触发时运行**（看板上的「抓分」按钮，或 GitHub 网页 / App 里的 Run workflow）。
-想改成每天自动跑，按文件开头的注释加一段 `schedule` 即可。
+想改成每天自动跑，按文件开头的注释加一段 `schedule` 即可。触发时可以选 `mode`：`quick` 是平时的抓分，
+`full` 会先做一次全量同步再抓分（看板底部的「开始全量同步」按钮）。
 
 1. 在 GitHub 新建一个**私有**仓库，把这个文件夹推上去。
 2. 仓库 Settings → Pages → Source 选 **GitHub Actions**。
@@ -82,13 +87,14 @@ python -m gitadora_coach run --no-push
 gitadora_coach/
   eagate.py     抓取和解析 e-amusement 页面
   gsv.py        gsv.fun 稼ぎ曲统计（按天缓存）
+  scores.py     全量分表的存储和增量更新
   analyze.py    适正难度、候选曲、课题曲轮换
   llm.py        DeepSeek 点评
   report.py     看板和推送文字
   notify.py     推送渠道
   pipeline.py   一次完整运行
   dashboard.html 看板模板
-data/           快照、历史、课题曲状态、累积的游玩记录（云端运行后自动提交）
+data/           快照、历史、课题曲状态、累积的游玩记录、全量分表（云端运行后自动提交）
 site/           生成的看板（不提交）
-GITADORA分表抓取Prompt.md   一次性抓全量分表用的 Prompt，和每日程序无关
+GITADORA分表抓取Prompt.md   让 AI 助手通过浏览器抓全量分表的 Prompt（程序的 sync-full 已能做同样的事，留作备用）
 ```
